@@ -1,0 +1,2025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cross-Border US Equity Cost, Remittance &amp; Breakeven Simulator</title>
+  <script>(function(){var m="light";try{m=localStorage.getItem("xb-theme")||(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){}document.documentElement.classList.toggle("dark",m==="dark");})();</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    const v = (n) => `rgb(var(--${n}) / <alpha-value>)`;
+    const scale = (p, shades) => Object.fromEntries(shades.map((x) => [x, v(`${p}-${x}`)]));
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['Newsreader', 'Source Serif 4', 'Georgia', 'serif'],
+          },
+          colors: {
+            canvas: v('canvas'),
+            surface: v('surface'),
+            line: v('line'),
+            ink: v('ink'),
+            'on-accent': '#ffffff',
+            slate: scale('slate', [100, 200, 300, 400, 500, 600, 700, 800]),
+            indigo: scale('clay', [200, 300, 400, 500, 600, 950]),
+            cyan: scale('sky', [300, 400, 500]),
+            emerald: scale('sage', [300, 400, 500, 950]),
+            rose: scale('fig', [200, 300, 400, 500, 950]),
+            amber: scale('gold', [200, 300, 400, 500]),
+            violet: { 500: v('violet-500') },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* ---------- Theme tokens (warm "Claude" palette). Values are R G B triplets. ---------- */
+    :root {
+      color-scheme: light;
+      --serif: 'Newsreader', 'Source Serif 4', Georgia, 'Times New Roman', serif;
+      --canvas: 250 249 245; --surface: 255 255 255; --line: 227 222 207; --ink: 20 20 19;
+      --slate-100: 20 20 19; --slate-200: 40 39 36; --slate-300: 61 61 58; --slate-400: 107 106 100;
+      --slate-500: 125 122 113; --slate-600: 176 172 160; --slate-700: 217 211 196; --slate-800: 238 234 224;
+      --clay-200: 120 55 32; --clay-300: 160 70 40; --clay-400: 184 80 45; --clay-500: 217 119 87; --clay-600: 193 95 60; --clay-950: 250 225 214;
+      --sky-300: 40 90 135; --sky-400: 47 105 156; --sky-500: 106 155 204;
+      --sage-300: 70 90 45; --sage-400: 85 112 58; --sage-500: 120 140 93; --sage-950: 232 240 222;
+      --fig-200: 120 35 35; --fig-300: 150 45 45; --fig-400: 176 56 56; --fig-500: 201 92 88; --fig-950: 250 225 224;
+      --gold-200: 110 75 10; --gold-300: 135 92 14; --gold-400: 155 106 16; --gold-500: 200 150 50;
+      --violet-500: 139 110 176;
+    }
+    html.dark {
+      color-scheme: dark;
+      --canvas: 31 30 29; --surface: 41 40 38; --line: 61 61 58; --ink: 250 249 245;
+      --slate-100: 250 249 245; --slate-200: 232 230 222; --slate-300: 205 202 192; --slate-400: 167 164 154;
+      --slate-500: 128 126 118; --slate-600: 98 96 90; --slate-700: 74 73 69; --slate-800: 55 54 51;
+      --clay-200: 240 200 182; --clay-300: 232 168 140; --clay-400: 224 140 108; --clay-500: 217 119 87; --clay-600: 193 95 60; --clay-950: 56 32 24;
+      --sky-300: 160 195 225; --sky-400: 124 172 214; --sky-500: 106 155 204;
+      --sage-300: 176 198 148; --sage-400: 150 177 118; --sage-500: 120 140 93; --sage-950: 34 42 26;
+      --fig-200: 245 200 200; --fig-300: 236 160 156; --fig-400: 226 126 120; --fig-500: 201 92 88; --fig-950: 58 26 26;
+      --gold-200: 240 220 170; --gold-300: 230 200 130; --gold-400: 218 178 90; --gold-500: 200 150 50;
+      --violet-500: 150 125 190;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: rgb(var(--canvas));
+      color: rgb(var(--ink));
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    h1, .kpi-hero-val, [id^="kpi-"].text-2xl {
+      font-family: var(--serif);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Range sliders */
+    input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+    input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 9999px; background: rgb(var(--line)); }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 9999px;
+      background: rgb(var(--clay-500)); border: 2px solid rgb(var(--surface));
+      box-shadow: 0 0 0 2px rgb(var(--clay-500) / 0.35); margin-top: -6px;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.12); }
+    input[type="range"].slider-emerald::-webkit-slider-thumb { background: rgb(var(--sage-500)); box-shadow: 0 0 0 2px rgb(var(--sage-500) / 0.35); }
+    input[type="range"].slider-cyan::-webkit-slider-thumb { background: rgb(var(--sky-500)); box-shadow: 0 0 0 2px rgb(var(--sky-500) / 0.35); }
+    input[type="range"]::-moz-range-track { height: 6px; border-radius: 9999px; background: rgb(var(--line)); }
+    input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 9999px; background: rgb(var(--clay-500)); border: 2px solid rgb(var(--surface)); }
+    input[type="range"].slider-emerald::-moz-range-thumb { background: rgb(var(--sage-500)); }
+    input[type="range"].slider-cyan::-moz-range-thumb { background: rgb(var(--sky-500)); }
+
+    /* Hide number spinners */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; }
+
+    .bar-seg { transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+
+    /* Theme toggle icons */
+    .icon-sun { display: none; }
+    html.dark .icon-sun { display: block; }
+    html.dark .icon-moon { display: none; }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgb(var(--canvas)); }
+    ::-webkit-scrollbar-thumb { background: rgb(var(--slate-700)); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgb(var(--slate-600)); }
+  </style>
+</head>
+<body class="min-h-screen pb-16 selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Toast Notification (Never use alert/confirm) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300">
+    <div class="bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5">
+      <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="toast-text">Updated</span>
+    </div>
+  </div>
+
+  <!-- Top Sticky Header -->
+  <header class="sticky top-0 z-30 bg-canvas/90 backdrop-blur-md border-b border-line">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center shadow-sm shadow-indigo-500/20 shrink-0">
+          <svg class="w-5 h-5 text-on-accent" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl text-ink">
+              Cross-Border US Equity Cost, Remittance &amp; Breakeven Simulator
+            </h1>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              India LRS · IT Act 2025
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-400">
+            Broker fees · Bank FX spreads · CGST Rule 32(2)(b) · Sec 394(1) TCS · Exact bisection breakeven engine
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Header Pill -->
+      <div class="flex items-center gap-2 text-xs tabular-nums flex-wrap">
+        <div class="px-3 py-1.5 rounded-xl bg-surface border border-line">
+          <span class="text-slate-400">Bank Debit:</span>
+          <span id="hdr-debit" class="font-bold text-ink ml-1">₹0</span>
+        </div>
+        <div class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+          <span class="text-emerald-300">Post-Tax Breakeven:</span>
+          <span id="hdr-be" class="font-bold text-emerald-400 ml-1">0.00%</span>
+        </div>
+        <button type="button" onclick="toggleTheme()" aria-label="Toggle dark / light theme" title="Toggle theme"
+          class="w-9 h-9 rounded-xl border border-line bg-surface text-slate-300 hover:text-ink hover:border-slate-600 flex items-center justify-center transition-colors">
+          <svg class="icon-moon w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+          <svg class="icon-sun w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4l1.4-1.4"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 2-Column Responsive Layout -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+
+    <!-- QUICK SCENARIOS -->
+    <section id="scenario-bar" class="bg-surface border border-line rounded-2xl p-4 shadow-sm mb-5">
+      <div class="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-5">
+        <div class="shrink-0">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Quick scenarios</div>
+          <div class="text-[11px] text-slate-400">One click fills every input</div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1">
+          <button type="button" data-scenario="sip" onclick="applyScenario('sip')" class="text-left rounded-xl border px-3.5 py-2.5 transition-all">
+            <span class="block text-sm font-semibold">Small Monthly SIP</span>
+            <span class="block text-[11px] opacity-75 mt-0.5">$250 · 1 ETF · minimum-fee drag</span>
+          </button>
+          <button type="button" data-scenario="lump" onclick="applyScenario('lump')" class="text-left rounded-xl border px-3.5 py-2.5 transition-all">
+            <span class="block text-sm font-semibold">Lump Sum Remittance</span>
+            <span class="block text-[11px] opacity-75 mt-0.5">$10,000 · 3 stocks · TCS cliff · long-term</span>
+          </button>
+          <button type="button" data-scenario="highfee" onclick="applyScenario('highfee')" class="text-left rounded-xl border px-3.5 py-2.5 transition-all">
+            <span class="block text-sm font-semibold">High-Fee Comparison</span>
+            <span class="block text-[11px] opacity-75 mt-0.5">2.5% FX · 0.50% broker · split orders</span>
+          </button>
+        </div>
+        <button type="button" onclick="applyScenario('demo')" class="shrink-0 text-[11px] font-semibold text-slate-400 hover:text-ink underline self-start lg:self-center">Reset demo</button>
+      </div>
+    </section>
+
+    <!-- HERO KPI CARDS -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="bg-surface rounded-2xl border border-line p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">Effective FX Rate</div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">All-in · outward</span>
+        </div>
+        <div class="flex items-baseline gap-1.5 mt-2">
+          <span id="kpi-fx-rate" class="kpi-hero-val text-4xl text-ink tabular-nums">₹0.00</span>
+          <span class="text-sm text-slate-400">per $1</span>
+        </div>
+        <div id="kpi-fx-sub" class="text-[11px] text-slate-400 tabular-nums mt-2">Spot ₹0.00 · +0.00% all-in premium</div>
+        <div id="kpi-fx-sub2" class="text-[11px] text-slate-400 tabular-nums mt-0.5">Out ₹0.00 · Back ₹0.00 per $1</div>
+      </div>
+
+      <div class="bg-gradient-to-br from-rose-950/40 via-surface to-surface rounded-2xl border border-rose-500/30 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-rose-300">Total Round-Trip Friction</div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">% of bank debit</span>
+        </div>
+        <div class="flex items-baseline gap-2.5 mt-2 flex-wrap">
+          <span id="kpi-drag-pct" class="kpi-hero-val text-4xl text-rose-400 tabular-nums">0.00%</span>
+          <span id="kpi-drag-inr" class="text-sm font-bold text-rose-300/90 tabular-nums">₹0</span>
+        </div>
+        <div id="kpi-drag-sub" class="text-[11px] text-slate-400 tabular-nums mt-2">Fees + FX spreads + GST + tax at breakeven</div>
+      </div>
+
+      <div class="bg-gradient-to-br from-emerald-950/50 via-surface to-surface rounded-2xl border border-emerald-500/35 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Breakeven Return Required</div>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Post-tax</span>
+        </div>
+        <div class="flex items-baseline gap-2.5 mt-2 flex-wrap">
+          <span id="kpi-be-post-pct" class="kpi-hero-val text-4xl text-emerald-400 tabular-nums">0.00%</span>
+          <span id="kpi-be-post-usd" class="text-sm font-bold text-emerald-300/90 tabular-nums">+$0.00</span>
+          <span id="kpi-be-post-inr" class="text-xs text-slate-400 tabular-nums">(₹0)</span>
+        </div>
+        <div id="kpi-be-pre-sub" class="text-[11px] text-slate-300 tabular-nums mt-2">Pre-Tax Breakeven: <strong>0.00%</strong></div>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- ================================================================= -->
+      <!-- LEFT COLUMN: CONTROLS, BANKING, TAX & ORDER BUILDER (5 cols)      -->
+      <!-- ================================================================= -->
+      <div class="lg:col-span-5 space-y-5">
+
+        <!-- CARD 1: US WALLET & BANK FUNDING -->
+        <section class="bg-surface rounded-2xl border border-line p-5 space-y-5 shadow-sm">
+          <div class="flex items-center justify-between border-b border-line pb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-cyan-500/15 text-cyan-400 inline-flex items-center justify-center text-[11px]">1</span>
+              US Wallet & Bank Funding
+            </h2>
+            <span class="text-[11px] text-slate-400">RBI LRS Rail</span>
+          </div>
+
+          <!-- USD Wallet Amount -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label for="wallet-usd-input" class="text-xs font-semibold text-slate-300">USD Amount to Add to US Wallet</label>
+              <div class="flex items-center bg-canvas border border-slate-700 rounded-xl px-3 py-1.5 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20">
+                <span class="text-xs font-bold text-slate-400 mr-1">$</span>
+                <input id="wallet-usd-input" type="number" min="0" max="250000" step="50" value="1000"
+                  class="w-24 bg-transparent text-right text-sm font-bold text-ink tabular-nums focus:outline-none" />
+              </div>
+            </div>
+            <input id="wallet-usd-slider" type="range" min="100" max="20000" step="50" value="1000" class="w-full" />
+            <div id="wallet-inr-equiv" class="text-[11px] text-slate-400 tabular-nums">≈ ₹1,00,000 at entry rate</div>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+              <button type="button" onclick="setWalletUSD(250)" class="preset-usd-btn py-1.5 rounded-lg text-xs font-semibold border transition-all" data-val="250">$250</button>
+              <button type="button" onclick="setWalletUSD(500)" class="preset-usd-btn py-1.5 rounded-lg text-xs font-semibold border transition-all" data-val="500">$500</button>
+              <button type="button" onclick="setWalletUSD(1000)" class="preset-usd-btn py-1.5 rounded-lg text-xs font-semibold border transition-all" data-val="1000">$1,000</button>
+              <button type="button" onclick="setWalletUSD(2000)" class="preset-usd-btn py-1.5 rounded-lg text-xs font-semibold border transition-all" data-val="2000">$2,000</button>
+              <button type="button" onclick="setWalletUSD(5000)" class="preset-usd-btn py-1.5 rounded-lg text-xs font-semibold border transition-all" data-val="5000">$5,000</button>
+              <button type="button" onclick="setWalletUSD(10000)" class="preset-usd-btn py-1.5 rounded-lg text-xs font-semibold border transition-all" data-val="10000">$10k</button>
+            </div>
+          </div>
+
+          <!-- Bank Selector -->
+          <div class="space-y-2">
+            <label for="bank-select" class="text-xs font-semibold text-slate-300 block">Remittance Profile (Bank / LRS)</label>
+            <select id="bank-select"
+              class="w-full bg-canvas border border-slate-700 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-medium text-ink focus:outline-none focus:border-indigo-500">
+              <option value="custom" selected>Custom — Editable Fee &amp; FX Spread Inputs</option>
+              <option value="tiered_standard">Tiered Wire (1.00% FX · ₹500 up to $500, else ₹1,000)</option>
+              <option value="tiered_card">Tiered Wire (1.70% FX · ₹500 up to $500, else ₹1,000)</option>
+              <option value="pct_low">Low-Cost % Wire (0.65% FX · 0.125% + ₹500 · ₹50 inward)</option>
+              <option value="flat_1000">Flat Wire (1.25% FX · ₹1,000 outward · ₹0 inward)</option>
+              <option value="flat_corresp">Flat + Correspondent (1.50% FX · ₹1,000 + $10 · ₹0 inward)</option>
+            </select>
+
+            <!-- Active Bank Summary Strip -->
+            <div class="bg-canvas border border-line rounded-xl px-3 py-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400 tabular-nums">
+              <span>Remit Fee (out): <strong id="lbl-bank-outwire" class="text-slate-200">₹1,000+GST</strong></span>
+              <span>FX Spread (out): <strong id="lbl-bank-outfx" class="text-slate-200">1.00%</strong></span>
+              <span>Remit Fee (in): <strong id="lbl-bank-infee" class="text-slate-200">₹0</strong></span>
+              <span>FX Spread (in): <strong id="lbl-bank-infx" class="text-slate-200">1.00%</strong></span>
+            </div>
+
+            <!-- Custom Bank Inputs -->
+            <div id="custom-bank-box" class="grid grid-cols-2 gap-2.5 bg-indigo-950/25 border border-indigo-500/30 rounded-xl p-3">
+              <div>
+                <label class="text-[11px] text-slate-400 block mb-1">Remittance Fee — Outward (₹, pre-GST)</label>
+                <input id="cust-out-fee" type="number" min="0" step="50" value="1000"
+                  class="w-full bg-canvas border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-ink tabular-nums" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400 block mb-1">Remittance Fee — Inward (₹, pre-GST)</label>
+                <input id="cust-in-fee" type="number" min="0" step="25" value="0"
+                  class="w-full bg-canvas border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-ink tabular-nums" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400 block mb-1">FX Spread % — Outward</label>
+                <input id="cust-out-fx" type="number" min="0" max="5" step="0.05" value="1.00"
+                  class="w-full bg-canvas border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-ink tabular-nums" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400 block mb-1">FX Spread % — Inward</label>
+                <input id="cust-in-fx" type="number" min="0" max="5" step="0.05" value="1.00"
+                  class="w-full bg-canvas border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-ink tabular-nums" />
+              </div>
+            </div>
+          </div>
+
+          <!-- USD/INR Entry & Exit Rates -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-line">
+            <div>
+              <label for="entry-fx-input" class="text-xs font-semibold text-slate-300 block mb-1">Entry USD/INR Spot <span class="text-slate-500 font-normal">(demo)</span></label>
+              <div class="flex items-center bg-canvas border border-slate-700 rounded-xl px-3 py-2 focus-within:border-indigo-500">
+                <span class="text-xs font-bold text-slate-400 mr-1">₹</span>
+                <input id="entry-fx-input" type="number" min="50" max="150" step="0.01" value="100.00"
+                  class="w-full bg-transparent text-sm font-bold text-ink tabular-nums focus:outline-none" />
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="exit-fx-input" class="text-xs font-semibold text-slate-300">Exit USD/INR Spot</label>
+                <button type="button" onclick="matchEntryFx()" class="text-[10px] font-semibold text-cyan-400 hover:text-cyan-300 underline">
+                  Match Entry
+                </button>
+              </div>
+              <div class="flex items-center bg-canvas border border-slate-700 rounded-xl px-3 py-2 focus-within:border-cyan-500">
+                <span class="text-xs font-bold text-slate-400 mr-1">₹</span>
+                <input id="exit-fx-input" type="number" min="50" max="150" step="0.01" value="100.00"
+                  class="w-full bg-transparent text-sm font-bold text-cyan-300 tabular-nums focus:outline-none" />
+              </div>
+            </div>
+            <div class="sm:col-span-2 space-y-1">
+              <input id="exit-fx-slider" type="range" min="75" max="110" step="0.01" value="100.00" class="w-full slider-cyan" />
+              <div class="flex justify-between text-[10px] text-slate-500 tabular-nums">
+                <span>₹75.00</span>
+                <span id="fx-diff-pill" class="text-slate-400 font-semibold">Flat 0.00% FX move</span>
+                <span>₹110.00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Prior LRS Used This FY -->
+          <div class="pt-2 border-t border-line space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="prior-lrs-input" class="text-xs font-semibold text-slate-300">Prior LRS Remittance Used This FY (₹)</label>
+              <span class="text-[10px] text-slate-400">TCS 20% &gt; ₹10L</span>
+            </div>
+            <div class="flex items-center bg-canvas border border-slate-700 rounded-xl px-3 py-2 focus-within:border-indigo-500">
+              <span class="text-xs font-bold text-slate-400 mr-1.5">₹</span>
+              <input id="prior-lrs-input" type="number" min="0" step="50000" value="0"
+                class="w-full bg-transparent text-sm font-bold text-ink tabular-nums focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Dynamic Compliance & Cliff Alerts Container -->
+          <div id="alerts-container" class="space-y-2 empty:hidden"></div>
+        </section>
+
+        <!-- CARD 2: HOLDING PERIOD & INDIAN TAX ENGINE -->
+        <section class="bg-surface rounded-2xl border border-line p-5 space-y-4 shadow-sm">
+          <div class="flex items-center justify-between border-b border-line pb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-indigo-500/15 text-indigo-400 inline-flex items-center justify-center text-[11px]">2</span>
+              Holding Period & Indian Tax (IT Act 2025)
+            </h2>
+            <span id="lbl-active-taxrate" class="text-xs font-bold text-indigo-300 tabular-nums">31.2%</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 p-1 bg-canvas rounded-xl border border-line">
+            <button type="button" id="btn-hold-stcg" onclick="setHoldingPeriod('STCG')"
+              class="py-2 px-2.5 rounded-lg text-xs font-bold transition-all text-center">
+              Short-Term (≤ 24m)<br /><span class="text-[10px] font-normal opacity-80">Taxed at Slab Rate</span>
+            </button>
+            <button type="button" id="btn-hold-ltcg" onclick="setHoldingPeriod('LTCG')"
+              class="py-2 px-2.5 rounded-lg text-xs font-bold transition-all text-center">
+              Long-Term (&gt; 24m)<br /><span class="text-[10px] font-normal opacity-80">12.5% + 4% Cess = 13.0%</span>
+            </button>
+          </div>
+
+          <div id="stcg-rate-panel" class="space-y-2">
+            <label for="stcg-select" class="text-xs font-semibold text-slate-300 block">Effective Slab Rate (incl. 4% Cess)</label>
+            <select id="stcg-select"
+              class="w-full bg-canvas border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-ink focus:outline-none focus:border-indigo-500">
+              <option value="0">0% (Income ≤ ₹12L New Regime / Sec 87A Rebate)</option>
+              <option value="5.2">5.2% (5% Slab + 4% Cess)</option>
+              <option value="10.4">10.4% (10% Slab + 4% Cess)</option>
+              <option value="15.6">15.6% (15% Slab + 4% Cess)</option>
+              <option value="20.8">20.8% (20% Slab + 4% Cess)</option>
+              <option value="31.2" selected>31.2% (30% Slab + 4% Cess)</option>
+              <option value="custom">Custom Tax Rate (%)</option>
+            </select>
+            <div id="custom-tax-wrap" class="hidden flex items-center gap-2">
+              <input id="custom-tax-input" type="number" min="0" max="50" step="0.1" value="31.2"
+                class="w-28 bg-canvas border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-ink tabular-nums" />
+              <span class="text-xs text-slate-400">% effective tax on capital gains</span>
+            </div>
+          </div>
+
+          <div id="ltcg-note" class="hidden text-[11px] text-slate-400 bg-canvas border border-line rounded-xl p-3">
+            Foreign listed equities held &gt; 24 months are taxed at <strong class="text-slate-200">12.5% + 4% Health &amp; Education Cess = 13.0%</strong> (no indexation, no ₹1.25L domestic LTCG exemption).
+          </div>
+        </section>
+
+        <!-- CARD 3: DYNAMIC STOCK & MULTI-ORDER BUILDER -->
+        <section class="bg-surface rounded-2xl border border-line p-5 space-y-4 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-line pb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-emerald-500/15 text-emerald-400 inline-flex items-center justify-center text-[11px]">3</span>
+              Stock &amp; Multi-Order Builder
+            </h2>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="autoSplitWallet()"
+                class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition-all">
+                Auto-Split Wallet
+              </button>
+              <button type="button" onclick="clearAllStocks()"
+                class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/30 transition-all">
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <!-- Wallet Allocation Meter -->
+          <div class="bg-canvas rounded-xl border border-line p-3 space-y-2">
+            <div class="flex items-center justify-between text-[11px] tabular-nums">
+              <span class="text-slate-400">Wallet Allocation:</span>
+              <span id="meter-status-text" class="font-bold text-emerald-400">Balanced</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden flex">
+              <div id="meter-invested" class="bar-seg h-full bg-emerald-500" style="width: 0%"></div>
+              <div id="meter-fees" class="bar-seg h-full bg-rose-500" style="width: 0%"></div>
+              <div id="meter-idle" class="bar-seg h-full bg-amber-400" style="width: 100%"></div>
+            </div>
+            <div class="flex flex-wrap justify-between gap-2 text-[10px] tabular-nums text-slate-400">
+              <span>Stocks: <strong id="m-val-stocks" class="text-emerald-400">$0.00</strong></span>
+              <span>Buy Fees: <strong id="m-val-fees" class="text-rose-400">$0.00</strong></span>
+              <span>Idle: <strong id="m-val-idle" class="text-amber-300">$0.00</strong></span>
+            </div>
+          </div>
+
+          <!-- Broker fee inputs -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="broker-fee-pct" class="text-[11px] text-slate-400 block mb-1">Broker Fee % (per order)</label>
+              <div class="flex items-center bg-canvas border border-slate-700 rounded-xl px-3 py-1.5 focus-within:border-indigo-500">
+                <input id="broker-fee-pct" type="number" min="0" max="5" step="0.01" value="0.10"
+                  class="w-full bg-transparent text-sm font-bold text-ink tabular-nums focus:outline-none" />
+                <span class="text-xs font-bold text-slate-400 ml-1">%</span>
+              </div>
+            </div>
+            <div>
+              <label for="broker-min-usd" class="text-[11px] text-slate-400 block mb-1">Minimum Broker Fee per order ($)</label>
+              <div class="flex items-center bg-canvas border border-slate-700 rounded-xl px-3 py-1.5 focus-within:border-indigo-500">
+                <span class="text-xs font-bold text-slate-400 mr-1">$</span>
+                <input id="broker-min-usd" type="number" min="0" step="0.25" value="1.00"
+                  class="w-full bg-transparent text-sm font-bold text-ink tabular-nums focus:outline-none" />
+              </div>
+            </div>
+          </div>
+          <div class="text-[10px] text-slate-500 -mt-2">Each order pays the higher of the two, plus 18% GST.</div>
+
+          <!-- Quick-Add Ticker Chips -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-slate-400">Quick-Add US Stocks <span class="text-slate-500 font-normal">(illustrative prices)</span></span>
+              <button type="button" onclick="addCustomStock()"
+                class="text-[11px] font-bold text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
+                + Add Custom Stock
+              </button>
+            </div>
+            <div id="quick-chips" class="flex flex-wrap gap-1.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Execution & Reg Fee Toggles -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
+            <label class="flex items-center justify-between gap-2 bg-canvas border border-line rounded-xl px-3 py-2 cursor-pointer select-none">
+              <span class="text-slate-300">Same-day Buys (CAT)</span>
+              <input id="chk-sameday-buy" type="checkbox" checked class="accent-indigo-500 w-3.5 h-3.5 rounded" />
+            </label>
+            <label class="flex items-center justify-between gap-2 bg-canvas border border-line rounded-xl px-3 py-2 cursor-pointer select-none">
+              <span class="text-slate-300">Same-day Sells (Reg)</span>
+              <input id="chk-sameday-sell" type="checkbox" checked class="accent-indigo-500 w-3.5 h-3.5 rounded" />
+            </label>
+            <label class="sm:col-span-2 flex items-center justify-between gap-2 bg-canvas border border-line rounded-xl px-3 py-2 cursor-pointer select-none">
+              <span class="text-slate-300">Apply FINRA TAF <span class="text-slate-500">(Resumes Jan 1, 2027; Paused in 2026)</span></span>
+              <input id="chk-finra-taf" type="checkbox" checked class="accent-indigo-500 w-3.5 h-3.5 rounded" />
+            </label>
+          </div>
+
+          <!-- Active Stock Cards List -->
+          <div id="stocks-list" class="space-y-3">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- RIGHT COLUMN: STICKY LIVE RESULTS, LEDGER & SIMULATOR (7 cols)    -->
+      <!-- ================================================================= -->
+      <div class="lg:col-span-7 lg:sticky lg:top-20 space-y-5">
+
+        <!-- SECONDARY KPI CARDS -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="bg-surface rounded-2xl border border-line p-4 shadow-sm">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Money Cut From Bank</div>
+            <div id="kpi-bank-debit" class="text-2xl text-ink tabular-nums mt-1">₹0</div>
+            <div id="kpi-bank-sub" class="text-[11px] text-slate-400 tabular-nums mt-1">Permanent debit · ₹0 TCS</div>
+          </div>
+          <div class="bg-surface rounded-2xl border border-line p-4 shadow-sm">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Net Capital Invested in Stocks</div>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span id="kpi-invested-usd" class="text-2xl text-cyan-400 tabular-nums">$0.00</span>
+              <span id="kpi-invested-inr" class="text-xs font-semibold text-slate-400 tabular-nums">(₹0)</span>
+            </div>
+            <div id="kpi-invested-sub" class="text-[11px] text-slate-400 tabular-nums mt-1">Buy fees: $0.00 · Idle: $0.00</div>
+          </div>
+        </div>
+
+        <!-- TABBED RESULTS PANEL -->
+        <div class="bg-surface rounded-2xl border border-line shadow-sm overflow-hidden">
+          <!-- Tab Navigation -->
+          <div class="flex border-b border-line bg-canvas/60 p-1.5 gap-1 overflow-x-auto">
+            <button type="button" id="tab-btn-ledger" onclick="switchTab('ledger')"
+              class="flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-bold transition-all">
+              1. Rupee &amp; Dollar Ledger
+            </button>
+            <button type="button" id="tab-btn-whatif" onclick="switchTab('whatif')"
+              class="flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-bold transition-all">
+              2. What-If Return &amp; Visuals
+            </button>
+            <button type="button" id="tab-btn-sens" onclick="switchTab('sens')"
+              class="flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-bold transition-all">
+              3. FX &amp; Order Sensitivity
+            </button>
+          </div>
+
+          <!-- ======================================================= -->
+          <!-- TAB 1: COMPLETE RUPEE & DOLLAR LEDGER                   -->
+          <!-- ======================================================= -->
+          <div id="tab-panel-ledger" class="p-5 space-y-5">
+            <!-- Step 1: Outward Remittance -->
+            <div class="space-y-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center justify-between">
+                <span>Step 1 · Outward Remittance (Indian Bank → US Wallet)</span>
+                <span id="led-s1-rate" class="text-[11px] font-medium text-slate-400 normal-case tabular-nums">Eff Rate: ₹0.00/$</span>
+              </h3>
+              <div class="overflow-x-auto rounded-xl border border-line">
+                <table class="w-full text-xs tabular-nums">
+                  <tbody id="ledger-step1" class="divide-y divide-line"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Step 2: Buying Shares Inside the Broker US Wallet -->
+            <div class="space-y-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center justify-between">
+                <span>Step 2 · Buying Shares Inside the Broker US Wallet</span>
+                <span id="led-s2-orders" class="text-[11px] font-medium text-slate-400 normal-case tabular-nums">0 Buy Orders</span>
+              </h3>
+              <div class="overflow-x-auto rounded-xl border border-line">
+                <table class="w-full text-xs tabular-nums">
+                  <tbody id="ledger-step2" class="divide-y divide-line"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Step 3: Selling at Breakeven & Inward Remittance -->
+            <div class="space-y-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center justify-between">
+                <span>Step 3 · Selling at Post-Tax Breakeven &amp; Inward Remittance</span>
+                <span id="led-s3-rate" class="text-[11px] font-medium text-slate-400 normal-case tabular-nums">Eff Rate: ₹0.00/$</span>
+              </h3>
+              <div class="overflow-x-auto rounded-xl border border-line">
+                <table class="w-full text-xs tabular-nums">
+                  <tbody id="ledger-step3" class="divide-y divide-line"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ======================================================= -->
+          <!-- TAB 2: INTERACTIVE WHAT-IF RETURN & VISUAL BREAKDOWN    -->
+          <!-- ======================================================= -->
+          <div id="tab-panel-whatif" class="hidden p-5 space-y-6">
+            <!-- What-If Slider Card -->
+            <div class="bg-canvas border border-line rounded-2xl p-4 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold text-ink">Simulate Your US Portfolio Return (%)</div>
+                  <div class="text-[11px] text-slate-400">Drag to see exact post-tax INR profit/loss in your Indian bank account</div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="whatif-pct-badge" class="px-3 py-1 rounded-xl text-sm font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 tabular-nums">+20.0%</span>
+                </div>
+              </div>
+
+              <input id="whatif-slider" type="range" min="-50" max="150" step="0.5" value="20" class="w-full slider-emerald" />
+              <div class="flex justify-between text-[10px] text-slate-500 tabular-nums">
+                <span>-50%</span>
+                <span>0%</span>
+                <span>+25%</span>
+                <span>+75%</span>
+                <span>+150%</span>
+              </div>
+
+              <!-- What-If Output Grid -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                <div class="bg-surface border border-line rounded-xl p-3">
+                  <div class="text-[10px] text-slate-400">Gross Sale Value</div>
+                  <div id="wi-gross-usd" class="text-sm font-bold text-ink tabular-nums mt-0.5">$0.00</div>
+                </div>
+                <div class="bg-surface border border-line rounded-xl p-3">
+                  <div class="text-[10px] text-slate-400">Exit Fees + FX + Tax</div>
+                  <div id="wi-exit-costs" class="text-sm font-bold text-rose-400 tabular-nums mt-0.5">₹0</div>
+                </div>
+                <div class="bg-surface border border-line rounded-xl p-3">
+                  <div class="text-[10px] text-slate-400">Final Net INR Back</div>
+                  <div id="wi-net-inr" class="text-sm font-bold text-cyan-300 tabular-nums mt-0.5">₹0</div>
+                </div>
+                <div id="wi-pnl-card" class="bg-surface border border-emerald-500/30 rounded-xl p-3">
+                  <div class="text-[10px] text-slate-400">True Net INR P&amp;L</div>
+                  <div id="wi-pnl-inr" class="text-sm font-extrabold text-emerald-400 tabular-nums mt-0.5">+₹0</div>
+                  <div id="wi-roi-pct" class="text-[10px] font-bold text-emerald-300 tabular-nums">+0.00% ROI</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cost Breakdown Stacked Bar (At Breakeven) -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Breakeven Cost Breakdown (% of Total Friction)</h3>
+                <span id="cost-bar-total" class="text-xs font-bold text-rose-400 tabular-nums">₹0 total drag</span>
+              </div>
+              <div id="cost-stacked-bar" class="w-full h-6 rounded-xl overflow-hidden flex bg-slate-800 border border-line"></div>
+              <div id="cost-legend" class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] tabular-nums"></div>
+            </div>
+
+            <!-- Money-Flow Waterfall -->
+            <div class="space-y-2.5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Money-Flow Waterfall (At Breakeven)</h3>
+              <div id="waterfall-container" class="grid grid-cols-1 sm:grid-cols-5 gap-2"></div>
+            </div>
+          </div>
+
+          <!-- ======================================================= -->
+          <!-- TAB 3: FX & ORDER-COUNT SENSITIVITY                     -->
+          <!-- ======================================================= -->
+          <div id="tab-panel-sens" class="hidden p-5 space-y-5">
+            <!-- Order-Count Savings Comparison -->
+            <div class="bg-canvas border border-line rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400">1 Buy Order/Stock vs. Current Order Count</h3>
+                <span id="sens-order-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 tabular-nums">
+                  Optimal
+                </span>
+              </div>
+              <p id="sens-order-text" class="text-xs text-slate-300 leading-relaxed"></p>
+            </div>
+
+            <!-- FX Sensitivity Table -->
+            <div class="space-y-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-400">Exit USD/INR Sensitivity (Post-Tax Breakeven)</h3>
+              <div class="overflow-x-auto rounded-xl border border-line">
+                <table class="w-full text-xs tabular-nums text-left">
+                  <thead>
+                    <tr class="bg-canvas text-[10px] uppercase tracking-wider text-slate-400 border-b border-line">
+                      <th class="py-2.5 px-3">Scenario</th>
+                      <th class="py-2.5 px-3 text-right">Exit USD/INR</th>
+                      <th class="py-2.5 px-3 text-right">Pre-Tax Breakeven</th>
+                      <th class="py-2.5 px-3 text-right">Post-Tax Breakeven</th>
+                      <th class="py-2.5 px-3 text-right">Tax at Breakeven</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sens-fx-tbody" class="divide-y divide-line"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+    <p class="text-[11px] text-slate-500 text-center mt-8 max-w-3xl mx-auto leading-relaxed">
+      Educational estimator only — not tax, legal or investment advice. Defaults ($1,000, ₹100/$ demo rate, round fee levels and stock prices) are illustrative; replace them with your own broker, bank and market figures and verify current regulations before acting.
+    </p>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, BANK PRESETS & QUICK-ADD STOCKS
+    // =========================================================================
+    const QUICK_STOCKS = [
+      // Illustrative round-number prices for demo purposes only — editable per stock after adding.
+      { ticker: 'AAPL', price: 200 },
+      { ticker: 'MSFT', price: 400 },
+      { ticker: 'NVDA', price: 120 },
+      { ticker: 'GOOGL', price: 170 },
+      { ticker: 'AMZN', price: 180 },
+      { ticker: 'VOO', price: 500 },
+    ];
+
+    const BANK_PRESETS = {
+      tiered_standard: {
+        name: 'Tiered Wire (1.0% FX)',
+        outFxPct: 1.0,
+        inFxPct: 1.0,
+        outWirePreGst: (usd) => (usd <= 500 ? 500 : 1000),
+        inFeePreGst: () => 0,
+      },
+      tiered_card: {
+        name: 'Tiered Wire (1.7% FX)',
+        outFxPct: 1.7,
+        inFxPct: 1.7,
+        outWirePreGst: (usd) => (usd <= 500 ? 500 : 1000),
+        inFeePreGst: () => 0,
+      },
+      pct_low: {
+        name: 'Low-Cost % Wire (0.65% FX)',
+        outFxPct: 0.65,
+        inFxPct: 0.65,
+        outWirePreGst: (usd, baseInr) => Math.max(125, Math.min(2500, 0.00125 * baseInr)) + 500,
+        inFeePreGst: () => 50,
+      },
+      flat_1000: {
+        name: 'Flat Wire (1.25% FX)',
+        outFxPct: 1.25,
+        inFxPct: 1.25,
+        outWirePreGst: () => 1000,
+        inFeePreGst: () => 0,
+      },
+      flat_corresp: {
+        name: 'Flat + Correspondent (1.50% FX)',
+        outFxPct: 1.50,
+        inFxPct: 1.50,
+        outWirePreGst: (usd, baseInr, entryFx) => 1000 + 10 * entryFx,
+        inFeePreGst: () => 0,
+      },
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let nextStockUid = 10;
+
+    const state = {
+      walletUSD: 1000,
+      bankKey: 'custom',
+      brokerFeePct: 0.10, // Broker Fee % per order
+      brokerMinUSD: 1.0, // Minimum Broker Fee per order ($)
+      activeScenario: 'demo',
+      customBank: {
+        outFee: 1000,
+        inFee: 0,
+        outFxPct: 1.0,
+        inFxPct: 1.0,
+      },
+      entryFx: 100,
+      exitFx: 100,
+      priorLrsINR: 0,
+      holdingPeriod: 'STCG', // 'STCG' | 'LTCG'
+      stcgSelect: '31.2',
+      customTaxPct: 31.2,
+      sameDayBuys: true,
+      sameDaySells: true,
+      applyFinraTaf: true,
+      activeTab: 'ledger', // 'ledger' | 'whatif' | 'sens'
+      whatIfReturnPct: 20,
+      stocks: [
+        { uid: 1, ticker: 'AAPL', price: 200, totalUSD: 0, buyOrders: 1, sellOrders: 1, customTranches: null, expanded: false },
+        { uid: 2, ticker: 'MSFT', price: 400, totalUSD: 0, buyOrders: 1, sellOrders: 1, customTranches: null, expanded: false },
+      ],
+    };
+
+    // =========================================================================
+    // 3. EXACT MATH ENGINE (CGST RULE 32(2)(b), BROKER FEES, SEC/FINRA/CAT, TAX)
+    // =========================================================================
+
+    /** Exact CGST Rule 32(2)(b) Forex Conversion GST on Amount of Currency Exchanged (ACE in INR) */
+    function calcForexGST(aceINR) {
+      if (aceINR <= 0.0001) return 0;
+      if (aceINR <= 100000) {
+        return Math.max(45, 0.0018 * aceINR);
+      } else if (aceINR <= 1000000) {
+        return 180 + 0.0009 * (aceINR - 100000);
+      } else {
+        return Math.min(10800, 990 + 0.00018 * (aceINR - 1000000));
+      }
+    }
+
+    /** Broker fee per executed order = max(min fee, fee % of order value) + 18% GST (defaults: $1 / 0.10%) */
+    function calcOrderBrokerage(orderValUSD) {
+      if (orderValUSD <= 0.0001) return { brok: 0, gst: 0, total: 0 };
+      const brok = Math.max(state.brokerMinUSD, (state.brokerFeePct / 100) * orderValUSD);
+      const gst = 0.18 * brok;
+      return { brok, gst, total: brok + gst };
+    }
+
+    /** Round UP to nearest $0.01 (cent), minimum $0.01 if positive */
+    function ceilCent(val) {
+      if (val <= 0) return 0;
+      return Math.max(0.01, Math.ceil((val - 1e-12) * 100) / 100);
+    }
+
+    function getActiveTaxRate() {
+      if (state.holdingPeriod === 'LTCG') return 0.13;
+      if (state.stcgSelect === 'custom') return Math.max(0, Math.min(100, state.customTaxPct)) / 100;
+      return parseFloat(state.stcgSelect) / 100;
+    }
+
+    function getBankConfig() {
+      if (state.bankKey === 'custom') {
+        return {
+          name: 'Custom Bank',
+          outFxPct: state.customBank.outFxPct,
+          inFxPct: state.customBank.inFxPct,
+          outWirePreGst: () => state.customBank.outFee,
+          inFeePreGst: () => state.customBank.inFee,
+        };
+      }
+      return BANK_PRESETS[state.bankKey];
+    }
+
+    /** Get array of buy tranche USD values for a stock */
+    function getStockBuyTranches(stock) {
+      const n = Math.max(1, Math.min(10, Math.round(stock.buyOrders)));
+      if (stock.customTranches && stock.customTranches.length === n) {
+        return stock.customTranches.map((v) => Math.max(0, Number(v) || 0));
+      }
+      const each = stock.totalUSD / n;
+      return Array.from({ length: n }, () => each);
+    }
+
+    /** Compute Outward Remittance (Bank -> US Wallet) */
+    function computeOutward() {
+      const bank = getBankConfig();
+      const usd = Math.max(0, state.walletUSD);
+      const entryFx = Math.max(1, state.entryFx);
+      const baseINR = usd * entryFx;
+      const effOutRate = entryFx * (1 + bank.outFxPct / 100);
+      const aceOutINR = usd * effOutRate;
+      const outFxSpreadINR = Math.max(0, aceOutINR - baseINR);
+      const outWirePreGst = usd > 0 ? bank.outWirePreGst(usd, baseINR, entryFx) : 0;
+      const outWireGst = outWirePreGst * 0.18;
+      const outWireWithGst = outWirePreGst + outWireGst;
+      const outForexGstINR = calcForexGST(aceOutINR);
+
+      // Section 394(1) LRS TCS: 0% up to ₹10L aggregate per FY, 20% on excess
+      const prior = Math.max(0, state.priorLrsINR);
+      const totalFyLrs = prior + aceOutINR;
+      const excessNow = Math.max(0, totalFyLrs - 1000000);
+      const excessPrior = Math.max(0, prior - 1000000);
+      const tcsTaxableINR = Math.max(0, excessNow - excessPrior);
+      const tcsINR = tcsTaxableINR * 0.20;
+
+      const permanentBankDebitINR = aceOutINR + outWireWithGst + outForexGstINR;
+      const totalUpfrontOutflowINR = permanentBankDebitINR + tcsINR;
+
+      return {
+        bank,
+        usd,
+        entryFx,
+        effOutRate,
+        baseINR,
+        aceOutINR,
+        outFxSpreadINR,
+        outWirePreGst,
+        outWireGst,
+        outWireWithGst,
+        outForexGstINR,
+        totalFyLrs,
+        tcsINR,
+        permanentBankDebitINR,
+        totalUpfrontOutflowINR,
+      };
+    }
+
+    /** Compute Buy-Side Fees & Stock Shares */
+    function computeBuys(stocksOverride = null) {
+      const list = stocksOverride || state.stocks;
+      let totalInvestedUSD = 0;
+      let totalBuyBrokUSD = 0;
+      let totalBuyGstUSD = 0;
+      let totalShares = 0;
+      let totalBuyOrderCount = 0;
+      let separateDayCatUSD = 0;
+
+      const details = list.map((s) => {
+        const price = Math.max(0.01, Number(s.price) || 1);
+        const tranches = getStockBuyTranches(s);
+        let stockUSD = 0;
+        let stockBrok = 0;
+        let stockGst = 0;
+        let activeOrders = 0;
+
+        tranches.forEach((tVal) => {
+          if (tVal > 0.0001) {
+            stockUSD += tVal;
+            const b = calcOrderBrokerage(tVal);
+            stockBrok += b.brok;
+            stockGst += b.gst;
+            activeOrders += 1;
+            const sh = tVal / price;
+            separateDayCatUSD += ceilCent(0.000003 * sh);
+          }
+        });
+
+        const shares = stockUSD / price;
+        totalInvestedUSD += stockUSD;
+        totalBuyBrokUSD += stockBrok;
+        totalBuyGstUSD += stockGst;
+        totalShares += shares;
+        totalBuyOrderCount += activeOrders;
+
+        return {
+          ...s,
+          stockUSD,
+          shares,
+          activeOrders,
+          stockBrok,
+          stockGst,
+          stockBrokTotal: stockBrok + stockGst,
+        };
+      });
+
+      const buyCatUSD = totalShares > 0
+        ? (state.sameDayBuys ? ceilCent(0.000003 * totalShares) : separateDayCatUSD)
+        : 0;
+
+      const totalBuyFeesUSD = totalBuyBrokUSD + totalBuyGstUSD + buyCatUSD;
+      const totalBuyDebitUSD = totalInvestedUSD + totalBuyFeesUSD;
+
+      return {
+        details,
+        totalInvestedUSD,
+        totalBuyBrokUSD,
+        totalBuyGstUSD,
+        buyCatUSD,
+        totalBuyFeesUSD,
+        totalBuyDebitUSD,
+        totalShares,
+        totalBuyOrderCount,
+      };
+    }
+
+    /**
+     * Evaluate Full Exit Outcome for a given portfolio return `r` (e.g., 0.20 for +20%)
+     * and exit USD/INR spot rate `exitFx`.
+     */
+    function evaluateExit(r, outward, buys, exitFx) {
+      const bank = outward.bank;
+      const idleCashUSD = Math.max(0, outward.usd - buys.totalBuyDebitUSD);
+      const mult = Math.max(0, 1 + r);
+
+      let grossSellUSD = 0;
+      let sellBrokUSD = 0;
+      let sellGstUSD = 0;
+      let totalSellOrders = 0;
+      let sepSecUSD = 0;
+      let sepFinraUSD = 0;
+      let sepCatUSD = 0;
+      let totalSoldShares = 0;
+
+      buys.details.forEach((s) => {
+        if (s.stockUSD > 0.0001) {
+          const stockExitUSD = s.stockUSD * mult;
+          const nSell = Math.max(1, Math.min(10, Math.round(s.sellOrders)));
+          const perOrderUSD = stockExitUSD / nSell;
+          const perOrderSh = s.shares / nSell;
+
+          grossSellUSD += stockExitUSD;
+          totalSoldShares += s.shares;
+          totalSellOrders += nSell;
+
+          for (let i = 0; i < nSell; i++) {
+            const b = calcOrderBrokerage(perOrderUSD);
+            sellBrokUSD += b.brok;
+            sellGstUSD += b.gst;
+            sepSecUSD += ceilCent(0.0000206 * perOrderUSD);
+            if (state.applyFinraTaf) {
+              sepFinraUSD += ceilCent(Math.min(9.79, 0.000195 * perOrderSh));
+            }
+            sepCatUSD += ceilCent(0.000003 * perOrderSh);
+          }
+        }
+      });
+
+      const secFeeUSD = grossSellUSD > 0
+        ? (state.sameDaySells ? ceilCent(0.0000206 * grossSellUSD) : sepSecUSD)
+        : 0;
+      const finraFeeUSD = (grossSellUSD > 0 && state.applyFinraTaf)
+        ? (state.sameDaySells ? ceilCent(Math.min(9.79, 0.000195 * totalSoldShares)) : sepFinraUSD)
+        : 0;
+      const sellCatUSD = grossSellUSD > 0
+        ? (state.sameDaySells ? ceilCent(0.000003 * totalSoldShares) : sepCatUSD)
+        : 0;
+
+      const sellRegTotalUSD = secFeeUSD + finraFeeUSD + sellCatUSD;
+      const totalSellFeesUSD = sellBrokUSD + sellGstUSD + sellRegTotalUSD;
+      const netSellProceedsUSD = Math.max(0, grossSellUSD - totalSellFeesUSD);
+
+      // Inward Remittance (Sold Proceeds + Idle Cash)
+      const totalUsdWithdrawn = netSellProceedsUSD + idleCashUSD;
+      const effInRate = exitFx * (1 - bank.inFxPct / 100);
+      const grossInwardAtSpotINR = totalUsdWithdrawn * exitFx;
+      const aceInINR = totalUsdWithdrawn * effInRate;
+      const inFxSpreadINR = Math.max(0, grossInwardAtSpotINR - aceInINR);
+      const inForexGstINR = calcForexGST(aceInINR);
+      const inFeePreGst = totalUsdWithdrawn > 0.0001 ? bank.inFeePreGst() : 0;
+      const inFeeWithGst = inFeePreGst * 1.18;
+
+      const netInrCreditedToBank = Math.max(0, aceInINR - inForexGstINR - inFeeWithGst);
+
+      // Indian Capital Gains Tax (IT Act 2025):
+      // Capital Gain = (Net Sell Proceeds USD * Exit Spot FX) - (Total Stock Buy Cost incl. buy brok+CAT * Entry Spot FX)
+      const taxRate = getActiveTaxRate();
+      const capGainINR = buys.totalInvestedUSD > 0
+        ? (netSellProceedsUSD * exitFx) - (buys.totalBuyDebitUSD * outward.entryFx)
+        : 0;
+      const taxPayableINR = Math.max(0, capGainINR * taxRate);
+
+      const finalNetInrAfterTax = netInrCreditedToBank - taxPayableINR;
+      const netPnlINR = finalNetInrAfterTax - outward.permanentBankDebitINR;
+      const netRoiPct = outward.permanentBankDebitINR > 0
+        ? (netPnlINR / outward.permanentBankDebitINR) * 100
+        : 0;
+
+      return {
+        r,
+        idleCashUSD,
+        grossSellUSD,
+        stockGainUSD: grossSellUSD - buys.totalInvestedUSD,
+        totalSellOrders,
+        sellBrokUSD,
+        sellGstUSD,
+        secFeeUSD,
+        finraFeeUSD,
+        sellCatUSD,
+        sellRegTotalUSD,
+        totalSellFeesUSD,
+        netSellProceedsUSD,
+        totalUsdWithdrawn,
+        effInRate,
+        aceInINR,
+        inFxSpreadINR,
+        inForexGstINR,
+        inFeePreGst,
+        inFeeWithGst,
+        netInrCreditedToBank,
+        capGainINR,
+        taxPayableINR,
+        finalNetInrAfterTax,
+        netPnlINR,
+        netRoiPct,
+      };
+    }
+
+    /** Exact 60-Iteration Bisection Breakeven Solver */
+    function solveBreakeven(outward, buys, exitFx, includeTax) {
+      if (buys.totalInvestedUSD <= 0.01 || outward.permanentBankDebitINR <= 0) {
+        return null;
+      }
+      let lo = -0.99;
+      let hi = 50.0;
+      const target = outward.permanentBankDebitINR;
+
+      for (let i = 0; i < 60; i++) {
+        const mid = (lo + hi) / 2;
+        const res = evaluateExit(mid, outward, buys, exitFx);
+        const val = includeTax ? res.finalNetInrAfterTax : res.netInrCreditedToBank;
+        if (val < target) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      return evaluateExit(hi, outward, buys, exitFx);
+    }
+
+    // =========================================================================
+    // 4. FORMATTING & UI HELPERS
+    // =========================================================================
+    const inr0 = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+    const inr2 = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const usd2 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const fmtINR = (v, dec = 0) => (isFinite(v) ? (dec === 2 ? inr2.format(v) : inr0.format(v)) : '₹0');
+    const fmtUSD = (v) => (isFinite(v) ? usd2.format(v) : '$0.00');
+    const fmtPct = (v, dec = 2) => (isFinite(v) ? `${v >= 0 ? '' : ''}${v.toFixed(dec)}%` : '0.00%');
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    // =========================================================================
+    // 5. MAIN RENDERER
+    // =========================================================================
+    function renderAll() {
+      const outward = computeOutward();
+      const buys = computeBuys();
+      const overAllocated = buys.totalBuyDebitUSD > outward.usd + 0.01;
+      const idleCashUSD = Math.max(0, outward.usd - buys.totalBuyDebitUSD);
+
+      const bePre = !overAllocated ? solveBreakeven(outward, buys, state.exitFx, false) : null;
+      const bePost = !overAllocated ? solveBreakeven(outward, buys, state.exitFx, true) : null;
+
+      // 1. Update Bank Summary & Preset Buttons
+      document.querySelectorAll('.preset-usd-btn').forEach((btn) => {
+        const v = Number(btn.dataset.val);
+        if (v === state.walletUSD) {
+          btn.className = 'preset-usd-btn py-1.5 rounded-lg text-xs font-bold border border-indigo-500 bg-indigo-500/20 text-indigo-300 transition-all';
+        } else {
+          btn.className = 'preset-usd-btn py-1.5 rounded-lg text-xs font-semibold border border-line bg-canvas text-slate-400 hover:border-slate-600 hover:text-ink transition-all';
+        }
+      });
+
+      document.getElementById('custom-bank-box').classList.toggle('hidden', state.bankKey !== 'custom');
+      document.getElementById('lbl-bank-outwire').textContent = `${fmtINR(outward.outWirePreGst)}+GST`;
+      document.getElementById('lbl-bank-outfx').textContent = `${outward.bank.outFxPct.toFixed(2)}%`;
+      document.getElementById('lbl-bank-infee').textContent = outward.bank.inFeePreGst() > 0 ? `${fmtINR(outward.bank.inFeePreGst())}+GST` : '₹0';
+      document.getElementById('lbl-bank-infx').textContent = `${outward.bank.inFxPct.toFixed(2)}%`;
+
+      // FX Diff Pill
+      const fxMovePct = ((state.exitFx - state.entryFx) / state.entryFx) * 100;
+      const fxPill = document.getElementById('fx-diff-pill');
+      if (Math.abs(fxMovePct) < 0.01) {
+        fxPill.textContent = 'Flat 0.00% FX move';
+        fxPill.className = 'text-slate-400 font-semibold';
+      } else if (fxMovePct > 0) {
+        fxPill.textContent = `INR Weakened +${fxMovePct.toFixed(2)}% (Tailwind)`;
+        fxPill.className = 'text-emerald-400 font-semibold';
+      } else {
+        fxPill.textContent = `INR Strengthened ${fxMovePct.toFixed(2)}% (Headwind)`;
+        fxPill.className = 'text-rose-400 font-semibold';
+      }
+
+      // Holding Period & Tax UI
+      const btnSt = document.getElementById('btn-hold-stcg');
+      const btnLt = document.getElementById('btn-hold-ltcg');
+      if (state.holdingPeriod === 'STCG') {
+        btnSt.className = 'py-2 px-2.5 rounded-lg text-xs font-bold transition-all text-center bg-indigo-600 text-on-accent shadow';
+        btnLt.className = 'py-2 px-2.5 rounded-lg text-xs font-semibold transition-all text-center text-slate-400 hover:text-ink';
+        document.getElementById('stcg-rate-panel').classList.remove('hidden');
+        document.getElementById('ltcg-note').classList.add('hidden');
+      } else {
+        btnLt.className = 'py-2 px-2.5 rounded-lg text-xs font-bold transition-all text-center bg-indigo-600 text-on-accent shadow';
+        btnSt.className = 'py-2 px-2.5 rounded-lg text-xs font-semibold transition-all text-center text-slate-400 hover:text-ink';
+        document.getElementById('stcg-rate-panel').classList.add('hidden');
+        document.getElementById('ltcg-note').classList.remove('hidden');
+      }
+      document.getElementById('custom-tax-wrap').classList.toggle('hidden', state.stcgSelect !== 'custom');
+      document.getElementById('lbl-active-taxrate').textContent = `${(getActiveTaxRate() * 100).toFixed(1)}%`;
+
+      // 2. Smart Compliance & Cliff Alerts
+      renderAlerts(outward, buys, idleCashUSD, overAllocated);
+
+      // 3. Wallet Allocation Meter
+      const denom = Math.max(0.01, outward.usd);
+      const pctInv = Math.min(100, (buys.totalInvestedUSD / denom) * 100);
+      const pctFee = Math.min(100 - pctInv, (buys.totalBuyFeesUSD / denom) * 100);
+      const pctIdle = Math.max(0, 100 - pctInv - pctFee);
+
+      document.getElementById('meter-invested').style.width = `${overAllocated ? 100 : pctInv}%`;
+      document.getElementById('meter-invested').className = `bar-seg h-full ${overAllocated ? 'bg-rose-500' : 'bg-emerald-500'}`;
+      document.getElementById('meter-fees').style.width = `${overAllocated ? 0 : pctFee}%`;
+      document.getElementById('meter-idle').style.width = `${overAllocated ? 0 : pctIdle}%`;
+
+      document.getElementById('m-val-stocks').textContent = fmtUSD(buys.totalInvestedUSD);
+      document.getElementById('m-val-fees').textContent = fmtUSD(buys.totalBuyFeesUSD);
+      document.getElementById('m-val-idle').textContent = overAllocated
+        ? `-${fmtUSD(buys.totalBuyDebitUSD - outward.usd)} OVER`
+        : fmtUSD(idleCashUSD);
+      document.getElementById('m-val-idle').className = overAllocated ? 'text-rose-400 font-bold' : 'text-amber-300 font-bold';
+
+      const mStatus = document.getElementById('meter-status-text');
+      if (overAllocated) {
+        mStatus.textContent = `Exceeds Wallet by ${fmtUSD(buys.totalBuyDebitUSD - outward.usd)}!`;
+        mStatus.className = 'font-bold text-rose-400';
+      } else if (idleCashUSD > 1) {
+        mStatus.textContent = `${fmtUSD(idleCashUSD)} Idle Cash`;
+        mStatus.className = 'font-bold text-amber-400';
+      } else {
+        mStatus.textContent = '100% Deployed';
+        mStatus.className = 'font-bold text-emerald-400';
+      }
+
+      // 4. Render Stock Cards
+      renderStockList(buys);
+
+      // 5. Hero KPIs & Header Pills
+      document.getElementById('hdr-debit').textContent = fmtINR(outward.permanentBankDebitINR);
+      document.getElementById('kpi-bank-debit').textContent = fmtINR(outward.permanentBankDebitINR);
+      document.getElementById('kpi-bank-sub').innerHTML = outward.tcsINR > 0
+        ? `Permanent debit · <strong class="text-amber-400">+${fmtINR(outward.tcsINR)} Refundable TCS</strong> (Total: ${fmtINR(outward.totalUpfrontOutflowINR)})`
+        : `Permanent debit · ₹0 TCS (FY LRS: ${fmtINR(outward.totalFyLrs)})`;
+
+      document.getElementById('kpi-invested-usd').textContent = fmtUSD(buys.totalInvestedUSD);
+      document.getElementById('kpi-invested-inr').textContent = `(${fmtINR(buys.totalInvestedUSD * outward.entryFx)})`;
+      document.getElementById('kpi-invested-sub').textContent = `Buy fees: ${fmtUSD(buys.totalBuyFeesUSD)} · Idle cash: ${fmtUSD(idleCashUSD)}`;
+
+      if (bePost && bePre) {
+        const postPct = bePost.r * 100;
+        const prePct = bePre.r * 100;
+        document.getElementById('hdr-be').textContent = `${postPct >= 0 ? '+' : ''}${postPct.toFixed(2)}%`;
+        document.getElementById('kpi-be-post-pct').textContent = `${postPct >= 0 ? '+' : ''}${postPct.toFixed(2)}%`;
+        document.getElementById('kpi-be-post-usd').textContent = `${bePost.stockGainUSD >= 0 ? '+' : ''}${fmtUSD(bePost.stockGainUSD)}`;
+        document.getElementById('kpi-be-post-inr').textContent = `(${fmtINR(bePost.stockGainUSD * state.exitFx)})`;
+        document.getElementById('kpi-be-pre-sub').innerHTML = `Pre-Tax Breakeven: <strong class="text-ink">${prePct >= 0 ? '+' : ''}${prePct.toFixed(2)}%</strong> (${fmtUSD(bePre.stockGainUSD)})`;
+
+        // Total Round-Trip Friction Drag at Breakeven
+        const totalFrictionINR =
+          outward.outFxSpreadINR +
+          outward.outWireWithGst +
+          outward.outForexGstINR +
+          buys.totalBuyFeesUSD * outward.entryFx +
+          bePost.totalSellFeesUSD * state.exitFx +
+          bePost.inFxSpreadINR +
+          bePost.inForexGstINR +
+          bePost.inFeeWithGst +
+          bePost.taxPayableINR;
+        const dragPct = outward.permanentBankDebitINR > 0 ? (totalFrictionINR / outward.permanentBankDebitINR) * 100 : 0;
+
+        document.getElementById('kpi-drag-pct').textContent = `${dragPct.toFixed(2)}%`;
+        document.getElementById('kpi-drag-inr').textContent = fmtINR(totalFrictionINR);
+        document.getElementById('kpi-drag-sub').textContent = `Includes ${fmtINR(bePost.taxPayableINR)} tax at breakeven`;
+      } else {
+        document.getElementById('hdr-be').textContent = '—';
+        document.getElementById('kpi-be-post-pct').textContent = overAllocated ? 'Over Wallet' : 'Add Stocks';
+        document.getElementById('kpi-be-post-usd').textContent = '';
+        document.getElementById('kpi-be-post-inr').textContent = '';
+        document.getElementById('kpi-be-pre-sub').textContent = overAllocated ? 'Click "Auto-Split Wallet" to fix' : 'Add at least 1 stock order';
+        document.getElementById('kpi-drag-pct').textContent = '—';
+        document.getElementById('kpi-drag-inr').textContent = '₹0';
+      }
+
+      // 5b. Effective FX Rate hero KPI (display only; derived from outputs above)
+      const effAllIn = outward.usd > 0 ? outward.permanentBankDebitINR / outward.usd : outward.entryFx;
+      const premiumPct = outward.entryFx > 0 ? (effAllIn / outward.entryFx - 1) * 100 : 0;
+      document.getElementById('kpi-fx-rate').textContent = `₹${effAllIn.toFixed(2)}`;
+      document.getElementById('kpi-fx-sub').textContent = `Spot ₹${outward.entryFx.toFixed(2)} · ${premiumPct >= 0 ? '+' : ''}${premiumPct.toFixed(2)}% all-in premium (spread + fee + GST)`;
+      document.getElementById('kpi-fx-sub2').textContent = bePost
+        ? `Out ₹${outward.effOutRate.toFixed(2)} · Back ₹${bePost.effInRate.toFixed(2)} per $1 (FX spread only)`
+        : `Out ₹${outward.effOutRate.toFixed(2)} per $1 (FX spread only)`;
+      document.getElementById('wallet-inr-equiv').textContent = `≈ ${fmtINR(outward.baseINR)} at entry rate`;
+      updateScenarioButtons();
+
+      // 6. Render Active Tabs Content
+      renderLedgerTab(outward, buys, bePost);
+      renderWhatIfTab(outward, buys, bePost);
+      renderSensitivityTab(outward, buys, bePost, overAllocated);
+    }
+
+    function renderAlerts(outward, buys, idleCashUSD, overAllocated) {
+      const box = document.getElementById('alerts-container');
+      const alerts = [];
+
+      if (overAllocated) {
+        alerts.push({
+          type: 'rose',
+          title: 'Orders Exceed Wallet Balance',
+          msg: `Your orders + buy fees (${fmtUSD(buys.totalBuyDebitUSD)}) exceed your ${fmtUSD(outward.usd)} wallet. Click "Auto-Split Wallet" below.`,
+        });
+      }
+      if ((state.bankKey === 'tiered_standard' || state.bankKey === 'tiered_card') && outward.usd > 500 && outward.usd <= 650) {
+        alerts.push({
+          type: 'amber',
+          title: '$500 Wire Fee Tier Cliff Triggered',
+          msg: `Remitting ${fmtUSD(outward.usd)} crossed the $500 wire-fee tier, doubling your wire fee from ₹590 to ₹1,180 (+₹590 extra).`,
+        });
+      }
+      if (outward.usd > 0 && outward.usd < 1000) {
+        alerts.push({
+          type: 'amber',
+          title: 'Broker Minimum Deposit Advisory',
+          msg: 'Some brokers enforce a minimum deposit per remittance (often $1,000 or more). Check your broker\'s current terms before remitting.',
+        });
+      }
+      if (!overAllocated && idleCashUSD > 1) {
+        alerts.push({
+          type: 'amber',
+          title: `Idle USD Cash Alert (${fmtUSD(idleCashUSD)})`,
+          msg: 'Uninvested USD earns 0% interest and must be invested or repatriated within 180 days under RBI FEMA 9(R)/2015-RB.',
+        });
+      }
+      if (outward.totalFyLrs > 1000000) {
+        alerts.push({
+          type: 'amber',
+          title: '₹10 Lakh LRS TCS Cliff Triggered',
+          msg: `Your FY LRS total (${fmtINR(outward.totalFyLrs)}) exceeds ₹10,00,000. 20% TCS (${fmtINR(outward.tcsINR)}) is collected upfront (refundable/adjustable in ITR).`,
+        });
+      }
+      if (outward.totalFyLrs > 2000000) {
+        alerts.push({
+          type: 'rose',
+          title: '₹20 Lakh Black Money Act Schedule FA Threshold',
+          msg: 'Mandatory ITR-2/ITR-3 Schedule FA disclosure applies to all foreign assets; non-disclosure above ₹20L attracts severe Black Money Act penalties.',
+        });
+      }
+      if (outward.usd >= 60000) {
+        alerts.push({
+          type: 'rose',
+          title: '$60,000 U.S. Estate Tax Cliff',
+          msg: 'Direct U.S.-situs equities above $60,000 face 18%–40% U.S. estate tax for non-resident Indian investors. Consider Ireland-domiciled UCITS ETFs above this threshold.',
+        });
+      }
+
+      box.innerHTML = alerts.map((a) => {
+        const cls = a.type === 'rose'
+          ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+          : 'bg-amber-500/10 border-amber-500/30 text-amber-200';
+        const dot = a.type === 'rose' ? 'bg-rose-400' : 'bg-amber-400';
+        return `
+          <div class="rounded-xl border px-3 py-2.5 text-[11px] leading-snug ${cls}">
+            <div class="font-bold flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full ${dot}"></span>
+              ${a.title}
+            </div>
+            <div class="opacity-85 mt-0.5">${a.msg}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderStockList(buys) {
+      const container = document.getElementById('stocks-list');
+      if (state.stocks.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 bg-canvas border border-dashed border-slate-700 rounded-xl text-xs text-slate-400">
+            No stocks added. Click a quick-add ticker above or "+ Add Custom Stock".
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = buys.details.map((s) => {
+        const tranches = getStockBuyTranches(s);
+        const trancheInputs = s.expanded
+          ? `<div class="mt-2.5 pt-2.5 border-t border-line space-y-1.5">
+               <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Individual Buy Order Tranches ($)</div>
+               <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                 ${tranches.map((val, tIdx) => `
+                   <div class="flex items-center bg-canvas border border-slate-700 rounded-lg px-2 py-1">
+                     <span class="text-[10px] text-slate-500 mr-1">#${tIdx + 1}</span>
+                     <input type="number" min="0" step="10" value="${val.toFixed(2)}"
+                       onchange="updateTranche(${s.uid}, ${tIdx}, this.value)"
+                       class="w-full bg-transparent text-right text-xs font-bold text-ink tabular-nums focus:outline-none" />
+                   </div>
+                 `).join('')}
+               </div>
+             </div>`
+          : '';
+
+        return `
+          <div class="bg-canvas border border-line rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <input type="text" value="${s.ticker}" maxlength="8"
+                  onchange="updateStockField(${s.uid}, 'ticker', this.value.toUpperCase())"
+                  class="w-16 bg-indigo-500/15 border border-indigo-500/30 rounded-lg px-2 py-1 text-xs font-extrabold text-indigo-300 uppercase focus:outline-none" />
+                <div class="flex items-center bg-surface border border-slate-700 rounded-lg px-2 py-1">
+                  <span class="text-[10px] text-slate-500 mr-1">$</span>
+                  <input type="number" min="0.01" step="0.5" value="${s.price}"
+                    onchange="updateStockField(${s.uid}, 'price', parseFloat(this.value) || 1)"
+                    class="w-16 bg-transparent text-xs font-semibold text-slate-200 tabular-nums focus:outline-none" />
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="toggleExpand(${s.uid})"
+                  class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-slate-800 text-slate-300 hover:text-ink border border-slate-700">
+                  ${s.expanded ? 'Hide Tranches' : 'Tranches'}
+                </button>
+                <button type="button" onclick="removeStock(${s.uid})" title="Remove"
+                  class="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-0.5">Total Buy ($)</label>
+                <input type="number" min="0" step="10" value="${s.stockUSD.toFixed(2)}"
+                  onchange="updateStockTotalUSD(${s.uid}, parseFloat(this.value) || 0)"
+                  class="w-full bg-surface border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-emerald-400 tabular-nums focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-0.5">Buy Orders</label>
+                <input type="number" min="1" max="10" step="1" value="${s.buyOrders}"
+                  onchange="updateStockOrders(${s.uid}, 'buyOrders', parseInt(this.value, 10) || 1)"
+                  class="w-full bg-surface border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-ink tabular-nums focus:outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-0.5">Sell Orders</label>
+                <input type="number" min="1" max="10" step="1" value="${s.sellOrders}"
+                  onchange="updateStockOrders(${s.uid}, 'sellOrders', parseInt(this.value, 10) || 1)"
+                  class="w-full bg-surface border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-ink tabular-nums focus:outline-none focus:border-indigo-500" />
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] tabular-nums text-slate-400 pt-0.5">
+              <span>Est. Shares: <strong class="text-slate-200">${s.shares.toFixed(4)}</strong></span>
+              <span>Buy Brok+GST: <strong class="text-rose-400">${fmtUSD(s.stockBrokTotal)}</strong></span>
+            </div>
+
+            ${trancheInputs}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLedgerTab(outward, buys, bePost) {
+      document.getElementById('led-s1-rate').textContent = `Eff Rate: ₹${outward.effOutRate.toFixed(2)}/$`;
+      document.getElementById('led-s2-orders').textContent = `${buys.totalBuyOrderCount} Buy Order(s)`;
+      document.getElementById('led-s3-rate').textContent = bePost ? `Eff Rate: ₹${bePost.effInRate.toFixed(2)}/$` : '—';
+
+      const row = (label, usd, inr, cls = 'text-slate-200') => `
+        <tr class="hover:bg-slate-800/30">
+          <td class="py-2 px-3 text-slate-300">${label}</td>
+          <td class="py-2 px-3 text-right ${cls}">${usd}</td>
+          <td class="py-2 px-3 text-right font-semibold ${cls}">${inr}</td>
+        </tr>
+      `;
+
+      // Step 1
+      document.getElementById('ledger-step1').innerHTML = [
+        row(`Base USD Credited (@ ₹${outward.entryFx.toFixed(2)}/$)`, fmtUSD(outward.usd), fmtINR(outward.baseINR, 2)),
+        row(`Outward FX Markup (${outward.bank.outFxPct.toFixed(2)}%)`, '—', fmtINR(outward.outFxSpreadINR, 2), 'text-rose-400'),
+        row('CGST Rule 32(2)(b) Outward Forex GST', '—', fmtINR(outward.outForexGstINR, 2), 'text-rose-400'),
+        row(`Outward Wire Fee (${fmtINR(outward.outWirePreGst)} + 18% GST)`, '—', fmtINR(outward.outWireWithGst, 2), 'text-rose-400'),
+        row('Total Permanent Bank Debit', fmtUSD(outward.usd), fmtINR(outward.permanentBankDebitINR, 2), 'text-ink bg-slate-800/50'),
+        outward.tcsINR > 0
+          ? row('Sec 394(1) LRS TCS (20% > ₹10L · Refundable)', '—', fmtINR(outward.tcsINR, 2), 'text-amber-400')
+          : '',
+      ].join('');
+
+      // Step 2
+      const idleUSD = Math.max(0, outward.usd - buys.totalBuyDebitUSD);
+      document.getElementById('ledger-step2').innerHTML = [
+        row('Net Dollars Invested in Stocks', fmtUSD(buys.totalInvestedUSD), fmtINR(buys.totalInvestedUSD * outward.entryFx, 2), 'text-cyan-300'),
+        row(`Broker Buy Fee (${buys.totalBuyOrderCount} ord)`, fmtUSD(buys.totalBuyBrokUSD), fmtINR(buys.totalBuyBrokUSD * outward.entryFx, 2), 'text-rose-400'),
+        row('18% GST on Buy Brokerage', fmtUSD(buys.totalBuyGstUSD), fmtINR(buys.totalBuyGstUSD * outward.entryFx, 2), 'text-rose-400'),
+        row('U.S. CAT Fee (Buy)', fmtUSD(buys.buyCatUSD), fmtINR(buys.buyCatUSD * outward.entryFx, 2), 'text-rose-400'),
+        row('Unallocated Idle USD Cash Remaining', fmtUSD(idleUSD), fmtINR(idleUSD * outward.entryFx, 2), 'text-amber-300'),
+      ].join('');
+
+      // Step 3
+      if (!bePost) {
+        document.getElementById('ledger-step3').innerHTML = `<tr><td colspan="3" class="py-4 px-3 text-center text-slate-500">Add valid stock orders within wallet balance to compute exact breakeven exit.</td></tr>`;
+        return;
+      }
+
+      document.getElementById('ledger-step3').innerHTML = [
+        row(`Required Gross Sale Value (${bePost.r >= 0 ? '+' : ''}${(bePost.r * 100).toFixed(2)}% gain)`, fmtUSD(bePost.grossSellUSD), fmtINR(bePost.grossSellUSD * state.exitFx, 2), 'text-emerald-400'),
+        row(`Sell Brokerage + 18% GST (${bePost.totalSellOrders} ord)`, `-${fmtUSD(bePost.sellBrokUSD + bePost.sellGstUSD)}`, `-${fmtINR((bePost.sellBrokUSD + bePost.sellGstUSD) * state.exitFx, 2)}`, 'text-rose-400'),
+        row(`U.S. Sell Reg Fees (SEC ${fmtUSD(bePost.secFeeUSD)} + FINRA ${fmtUSD(bePost.finraFeeUSD)} + CAT ${fmtUSD(bePost.sellCatUSD)})`, `-${fmtUSD(bePost.sellRegTotalUSD)}`, `-${fmtINR(bePost.sellRegTotalUSD * state.exitFx, 2)}`, 'text-rose-400'),
+        row('Net USD Withdrawn (Sold Proceeds + Idle Cash)', fmtUSD(bePost.totalUsdWithdrawn), fmtINR(bePost.totalUsdWithdrawn * state.exitFx, 2), 'text-slate-200'),
+        row(`Inward FX Spread (${outward.bank.inFxPct.toFixed(2)}%)`, '—', `-${fmtINR(bePost.inFxSpreadINR, 2)}`, 'text-rose-400'),
+        row('CGST Rule 32(2)(b) Inward Forex GST', '—', `-${fmtINR(bePost.inForexGstINR, 2)}`, 'text-rose-400'),
+        row('Inward Bank Fee (+ 18% GST)', '—', `-${fmtINR(bePost.inFeeWithGst, 2)}`, 'text-rose-400'),
+        row(`Estimated Indian Capital Gains Tax (${(getActiveTaxRate() * 100).toFixed(1)}%)`, '—', `-${fmtINR(bePost.taxPayableINR, 2)}`, 'text-amber-400'),
+        row('Final Net INR Back in Bank (After Tax)', '—', fmtINR(bePost.finalNetInrAfterTax, 2), 'text-emerald-400 bg-emerald-500/10'),
+      ].join('');
+    }
+
+    function renderWhatIfTab(outward, buys, bePost) {
+      const pct = state.whatIfReturnPct;
+      const badge = document.getElementById('whatif-pct-badge');
+      badge.textContent = `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
+      badge.className = pct >= 0
+        ? 'px-3 py-1 rounded-xl text-sm font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 tabular-nums'
+        : 'px-3 py-1 rounded-xl text-sm font-extrabold bg-rose-500/15 text-rose-400 border border-rose-500/30 tabular-nums';
+
+      const sim = evaluateExit(pct / 100, outward, buys, state.exitFx);
+      const exitCostsINR = sim.totalSellFeesUSD * state.exitFx + sim.inFxSpreadINR + sim.inForexGstINR + sim.inFeeWithGst + sim.taxPayableINR;
+
+      document.getElementById('wi-gross-usd').textContent = fmtUSD(sim.grossSellUSD);
+      document.getElementById('wi-exit-costs').textContent = fmtINR(exitCostsINR);
+      document.getElementById('wi-net-inr').textContent = fmtINR(sim.finalNetInrAfterTax);
+
+      const pnlCard = document.getElementById('wi-pnl-card');
+      const pnlEl = document.getElementById('wi-pnl-inr');
+      const roiEl = document.getElementById('wi-roi-pct');
+      const isProfit = sim.netPnlINR >= 0;
+      pnlCard.className = `bg-surface border rounded-xl p-3 ${isProfit ? 'border-emerald-500/40' : 'border-rose-500/40'}`;
+      pnlEl.className = `text-sm font-extrabold tabular-nums mt-0.5 ${isProfit ? 'text-emerald-400' : 'text-rose-400'}`;
+      roiEl.className = `text-[10px] font-bold tabular-nums ${isProfit ? 'text-emerald-300' : 'text-rose-300'}`;
+      pnlEl.textContent = `${isProfit ? '+' : ''}${fmtINR(sim.netPnlINR)}`;
+      roiEl.textContent = `${isProfit ? '+' : ''}${sim.netRoiPct.toFixed(2)}% Net INR ROI`;
+
+      // Cost Breakdown Stacked Bar & Waterfall (At Breakeven)
+      const barEl = document.getElementById('cost-stacked-bar');
+      const legEl = document.getElementById('cost-legend');
+      const wfEl = document.getElementById('waterfall-container');
+
+      if (!bePost) {
+        barEl.innerHTML = '';
+        legEl.innerHTML = '<div class="text-slate-500 col-span-full">Add stocks within wallet balance to view breakeven breakdown.</div>';
+        wfEl.innerHTML = '';
+        document.getElementById('cost-bar-total').textContent = '₹0';
+        return;
+      }
+
+      const items = [
+        { name: 'Outward Bank/FX/GST', val: outward.outFxSpreadINR + outward.outWireWithGst + outward.outForexGstINR, color: 'bg-cyan-500', dot: 'bg-cyan-500' },
+        { name: 'Broker Buy/Sell Fee + GST', val: (buys.totalBuyBrokUSD + buys.totalBuyGstUSD) * outward.entryFx + (bePost.sellBrokUSD + bePost.sellGstUSD) * state.exitFx, color: 'bg-indigo-500', dot: 'bg-indigo-500' },
+        { name: 'U.S. Reg (SEC/FINRA/CAT)', val: buys.buyCatUSD * outward.entryFx + bePost.sellRegTotalUSD * state.exitFx, color: 'bg-violet-500', dot: 'bg-violet-500' },
+        { name: 'Inward FX/GST/Fee', val: bePost.inFxSpreadINR + bePost.inForexGstINR + bePost.inFeeWithGst, color: 'bg-rose-500', dot: 'bg-rose-500' },
+        { name: 'Indian Income Tax', val: bePost.taxPayableINR, color: 'bg-amber-500', dot: 'bg-amber-500' },
+      ];
+
+      const totalDrag = items.reduce((a, b) => a + b.val, 0);
+      document.getElementById('cost-bar-total').textContent = `${fmtINR(totalDrag)} total drag`;
+
+      barEl.innerHTML = items.map((it) => {
+        const w = totalDrag > 0 ? (it.val / totalDrag) * 100 : 0;
+        return `<div class="bar-seg h-full ${it.color}" style="width: ${w}%" title="${it.name}: ${fmtINR(it.val)} (${w.toFixed(1)}%)"></div>`;
+      }).join('');
+
+      legEl.innerHTML = items.map((it) => {
+        const w = totalDrag > 0 ? (it.val / totalDrag) * 100 : 0;
+        return `
+          <div class="flex items-center justify-between bg-canvas border border-line rounded-lg px-2.5 py-1.5">
+            <span class="flex items-center gap-1.5 text-slate-300 truncate">
+              <span class="w-2 h-2 rounded-full shrink-0 ${it.dot}"></span>
+              <span class="truncate">${it.name}</span>
+            </span>
+            <span class="font-bold text-ink ml-2 shrink-0">${w.toFixed(1)}%</span>
+          </div>
+        `;
+      }).join('');
+
+      const wfSteps = [
+        { title: '1. Bank Out', val: fmtINR(outward.permanentBankDebitINR), sub: 'Permanent debit', border: 'border-slate-700' },
+        { title: '2. US Wallet', val: fmtUSD(outward.usd), sub: `₹${outward.effOutRate.toFixed(2)}/$ eff`, border: 'border-cyan-500/40' },
+        { title: '3. Net Invested', val: fmtUSD(buys.totalInvestedUSD), sub: `-${fmtUSD(buys.totalBuyFeesUSD)} buy fee`, border: 'border-indigo-500/40' },
+        { title: '4. Exit Value', val: fmtUSD(bePost.grossSellUSD), sub: `${bePost.r >= 0 ? '+' : ''}${(bePost.r * 100).toFixed(2)}% gain`, border: 'border-emerald-500/40' },
+        { title: '5. Bank In', val: fmtINR(bePost.finalNetInrAfterTax), sub: 'After tax & FX', border: 'border-emerald-400' },
+      ];
+
+      wfEl.innerHTML = wfSteps.map((s) => `
+        <div class="bg-canvas border ${s.border} rounded-xl p-2.5 text-center">
+          <div class="text-[10px] text-slate-400 font-semibold">${s.title}</div>
+          <div class="text-xs font-extrabold text-ink tabular-nums mt-1">${s.val}</div>
+          <div class="text-[10px] text-slate-400 tabular-nums mt-0.5">${s.sub}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderSensitivityTab(outward, buys, bePost, overAllocated) {
+      const tbody = document.getElementById('sens-fx-tbody');
+      const ordBadge = document.getElementById('sens-order-badge');
+      const ordText = document.getElementById('sens-order-text');
+
+      if (!bePost || overAllocated) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-4 px-3 text-center text-slate-500">Add valid stock orders within wallet balance to compute sensitivity.</td></tr>`;
+        ordBadge.textContent = 'N/A';
+        ordText.textContent = 'Configure valid stock orders to compare 1 order/stock vs. multi-order fee impact.';
+        return;
+      }
+
+      // Order-count comparison (1 buy order per stock vs current)
+      const singleOrderStocks = state.stocks.map((s) => ({ ...s, buyOrders: 1, customTranches: null }));
+      const buys1 = computeBuys(singleOrderStocks);
+      const savedBuyBrokUSD = Math.max(0, buys.totalBuyFeesUSD - buys1.totalBuyFeesUSD);
+      const savedBuyBrokINR = savedBuyBrokUSD * outward.entryFx;
+
+      if (savedBuyBrokUSD < 0.01) {
+        ordBadge.textContent = 'Already Optimal';
+        ordBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+        ordText.innerHTML = `Your current setup (${buys.totalBuyOrderCount} buy orders) has <strong>₹0 extra multi-order brokerage drag</strong> compared to placing 1 buy order per stock.`;
+      } else {
+        ordBadge.textContent = `Save ${fmtINR(savedBuyBrokINR)}`;
+        ordBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        ordText.innerHTML = `Splitting into <strong>${buys.totalBuyOrderCount} buy orders</strong> costs an extra <strong class="text-rose-400">${fmtUSD(savedBuyBrokUSD)} (${fmtINR(savedBuyBrokINR)})</strong> in upfront broker fees vs. placing 1 buy order per stock (${buys1.totalBuyOrderCount} orders).`;
+      }
+
+      // FX Sensitivity Table
+      const scenarios = [
+        { label: 'Entry -10% (Strong INR)', fx: state.entryFx * 0.90 },
+        { label: 'Entry -5%', fx: state.entryFx * 0.95 },
+        { label: 'Flat (Entry Rate)', fx: state.entryFx, highlight: true },
+        { label: 'Entry +5%', fx: state.entryFx * 1.05 },
+        { label: 'Entry +10% (Weak INR)', fx: state.entryFx * 1.10 },
+        { label: 'Extreme Tail (₹75/$)', fx: 75.00 },
+      ];
+
+      tbody.innerHTML = scenarios.map((sc) => {
+        const pre = solveBreakeven(outward, buys, sc.fx, false);
+        const post = solveBreakeven(outward, buys, sc.fx, true);
+        const prePct = pre ? `${pre.r >= 0 ? '+' : ''}${(pre.r * 100).toFixed(2)}%` : '—';
+        const postPct = post ? `${post.r >= 0 ? '+' : ''}${(post.r * 100).toFixed(2)}%` : '—';
+        const postCls = post && post.r <= 0 ? 'text-emerald-400 font-bold' : 'text-rose-300 font-bold';
+        return `
+          <tr class="${sc.highlight ? 'bg-indigo-500/10' : 'hover:bg-slate-800/30'}">
+            <td class="py-2.5 px-3 font-medium ${sc.highlight ? 'text-indigo-300' : 'text-slate-300'}">${sc.label}</td>
+            <td class="py-2.5 px-3 text-right text-slate-200">₹${sc.fx.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-right text-slate-300">${prePct}</td>
+            <td class="py-2.5 px-3 text-right ${postCls}">${postPct}</td>
+            <td class="py-2.5 px-3 text-right text-amber-400">${post ? fmtINR(post.taxPayableINR) : '—'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 6. INTERACTION HANDLERS
+    // =========================================================================
+    function setWalletUSD(val) {
+      state.walletUSD = Math.max(0, Number(val) || 0);
+      document.getElementById('wallet-usd-input').value = state.walletUSD;
+      document.getElementById('wallet-usd-slider').value = Math.min(20000, state.walletUSD);
+      renderAll();
+    }
+
+    function matchEntryFx() {
+      state.exitFx = state.entryFx;
+      document.getElementById('exit-fx-input').value = state.exitFx.toFixed(2);
+      document.getElementById('exit-fx-slider').value = Math.max(75, Math.min(110, state.exitFx)).toFixed(2);
+      renderAll();
+    }
+
+    function setHoldingPeriod(mode) {
+      state.holdingPeriod = mode;
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['ledger', 'whatif', 'sens'].forEach((t) => {
+        const btn = document.getElementById(`tab-btn-${t}`);
+        const pnl = document.getElementById(`tab-panel-${t}`);
+        if (t === tab) {
+          btn.className = 'flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-bold transition-all bg-indigo-600 text-on-accent shadow';
+          pnl.classList.remove('hidden');
+        } else {
+          btn.className = 'flex-1 min-w-[140px] py-2 px-3 rounded-xl text-xs font-semibold transition-all text-slate-400 hover:text-ink hover:bg-slate-800/60';
+          pnl.classList.add('hidden');
+        }
+      });
+    }
+
+    function addQuickStock(ticker, price) {
+      const exists = state.stocks.find((s) => s.ticker === ticker);
+      if (exists) {
+        showToast(`${ticker} is already in your order builder`);
+        return;
+      }
+      state.stocks.push({
+        uid: nextStockUid++,
+        ticker,
+        price,
+        totalUSD: 0,
+        buyOrders: 1,
+        sellOrders: 1,
+        customTranches: null,
+        expanded: false,
+      });
+      autoSplitWallet(false);
+      showToast(`Added ${ticker} & re-balanced wallet`);
+    }
+
+    function addCustomStock() {
+      state.stocks.push({
+        uid: nextStockUid++,
+        ticker: `STK${state.stocks.length + 1}`,
+        price: 100.0,
+        totalUSD: 0,
+        buyOrders: 1,
+        sellOrders: 1,
+        customTranches: null,
+        expanded: false,
+      });
+      renderAll();
+      showToast('Added custom stock row');
+    }
+
+    function removeStock(uid) {
+      state.stocks = state.stocks.filter((s) => s.uid !== uid);
+      renderAll();
+    }
+
+    function clearAllStocks() {
+      state.stocks = [];
+      renderAll();
+      showToast('Cleared all stock orders');
+    }
+
+    function toggleExpand(uid) {
+      const s = state.stocks.find((x) => x.uid === uid);
+      if (s) {
+        s.expanded = !s.expanded;
+        renderAll();
+      }
+    }
+
+    function updateStockField(uid, field, val) {
+      const s = state.stocks.find((x) => x.uid === uid);
+      if (s) {
+        s[field] = val;
+        renderAll();
+      }
+    }
+
+    function updateStockTotalUSD(uid, val) {
+      const s = state.stocks.find((x) => x.uid === uid);
+      if (s) {
+        s.totalUSD = Math.max(0, val);
+        s.customTranches = null;
+        renderAll();
+      }
+    }
+
+    function updateStockOrders(uid, field, val) {
+      const s = state.stocks.find((x) => x.uid === uid);
+      if (s) {
+        s[field] = Math.max(1, Math.min(10, val));
+        if (field === 'buyOrders') s.customTranches = null;
+        renderAll();
+      }
+    }
+
+    function updateTranche(uid, idx, val) {
+      const s = state.stocks.find((x) => x.uid === uid);
+      if (s) {
+        const arr = getStockBuyTranches(s);
+        arr[idx] = Math.max(0, parseFloat(val) || 0);
+        s.customTranches = arr;
+        s.totalUSD = arr.reduce((a, b) => a + b, 0);
+        renderAll();
+      }
+    }
+
+    /**
+     * Exact Auto-Split Solver: Splits wallet USD equally across all active stocks
+     * while reserving exact broker buy fee + GST + CAT so totalBuyDebit == walletUSD.
+     */
+    function autoSplitWallet(toast = true) {
+      if (state.stocks.length === 0) return;
+      const wallet = Math.max(0, state.walletUSD);
+
+      let lo = 0;
+      let hi = wallet / state.stocks.length;
+      for (let i = 0; i < 45; i++) {
+        const mid = (lo + hi) / 2;
+        const testStocks = state.stocks.map((s) => ({ ...s, totalUSD: mid, customTranches: null }));
+        const b = computeBuys(testStocks);
+        if (b.totalBuyDebitUSD <= wallet) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+
+      const each = Math.floor(lo * 100) / 100;
+      state.stocks.forEach((s) => {
+        s.totalUSD = each;
+        s.customTranches = null;
+      });
+      renderAll();
+      if (toast) showToast(`Auto-split ${fmtUSD(wallet)} equally (including buy fees)`);
+    }
+
+    // =========================================================================
+    // 7. QUICK SCENARIOS & THEME
+    // =========================================================================
+    const SCENARIOS = {
+      demo: {
+        label: 'Demo defaults', walletUSD: 1000,
+        bank: { outFee: 1000, inFee: 0, outFxPct: 1.0, inFxPct: 1.0 },
+        brokerFeePct: 0.10, brokerMinUSD: 1.0, entryFx: 100, exitFx: 100, priorLrsINR: 0,
+        holdingPeriod: 'STCG', stcgSelect: '31.2',
+        stocks: [
+          { ticker: 'AAPL', price: 200, buyOrders: 1, sellOrders: 1 },
+          { ticker: 'MSFT', price: 400, buyOrders: 1, sellOrders: 1 },
+        ],
+      },
+      sip: {
+        label: 'Small Monthly SIP', walletUSD: 250,
+        bank: { outFee: 500, inFee: 0, outFxPct: 1.0, inFxPct: 1.0 },
+        brokerFeePct: 0.10, brokerMinUSD: 1.0, entryFx: 100, exitFx: 100, priorLrsINR: 0,
+        holdingPeriod: 'STCG', stcgSelect: '31.2',
+        stocks: [{ ticker: 'VOO', price: 500, buyOrders: 1, sellOrders: 1 }],
+      },
+      lump: {
+        label: 'Lump Sum Remittance', walletUSD: 10000,
+        bank: { outFee: 1000, inFee: 0, outFxPct: 0.75, inFxPct: 0.75 },
+        brokerFeePct: 0.10, brokerMinUSD: 1.0, entryFx: 100, exitFx: 100, priorLrsINR: 500000,
+        holdingPeriod: 'LTCG', stcgSelect: '31.2',
+        stocks: [
+          { ticker: 'AAPL', price: 200, buyOrders: 1, sellOrders: 1 },
+          { ticker: 'MSFT', price: 400, buyOrders: 1, sellOrders: 1 },
+          { ticker: 'NVDA', price: 120, buyOrders: 1, sellOrders: 1 },
+        ],
+      },
+      highfee: {
+        label: 'High-Fee Comparison', walletUSD: 1000,
+        bank: { outFee: 2500, inFee: 750, outFxPct: 2.5, inFxPct: 2.5 },
+        brokerFeePct: 0.50, brokerMinUSD: 5.0, entryFx: 100, exitFx: 100, priorLrsINR: 0,
+        holdingPeriod: 'STCG', stcgSelect: '31.2',
+        stocks: [
+          { ticker: 'AAPL', price: 200, buyOrders: 3, sellOrders: 2 },
+          { ticker: 'MSFT', price: 400, buyOrders: 3, sellOrders: 2 },
+        ],
+      },
+    };
+
+    /** Push the current `state` values back into every input element. */
+    function syncInputsFromState() {
+      const set = (id, val) => { document.getElementById(id).value = val; };
+      set('wallet-usd-input', state.walletUSD);
+      set('wallet-usd-slider', Math.min(20000, state.walletUSD));
+      set('bank-select', state.bankKey);
+      set('cust-out-fee', state.customBank.outFee);
+      set('cust-in-fee', state.customBank.inFee);
+      set('cust-out-fx', state.customBank.outFxPct);
+      set('cust-in-fx', state.customBank.inFxPct);
+      set('broker-fee-pct', state.brokerFeePct);
+      set('broker-min-usd', state.brokerMinUSD);
+      set('entry-fx-input', state.entryFx.toFixed(2));
+      set('exit-fx-input', state.exitFx.toFixed(2));
+      set('exit-fx-slider', Math.max(75, Math.min(110, state.exitFx)).toFixed(2));
+      set('prior-lrs-input', state.priorLrsINR);
+      set('stcg-select', state.stcgSelect);
+      set('custom-tax-input', state.customTaxPct);
+      document.getElementById('chk-sameday-buy').checked = state.sameDayBuys;
+      document.getElementById('chk-sameday-sell').checked = state.sameDaySells;
+      document.getElementById('chk-finra-taf').checked = state.applyFinraTaf;
+    }
+
+    function applyScenario(key) {
+      const sc = SCENARIOS[key];
+      if (!sc) return;
+      state.walletUSD = sc.walletUSD;
+      state.bankKey = 'custom';
+      state.customBank = { ...sc.bank };
+      state.brokerFeePct = sc.brokerFeePct;
+      state.brokerMinUSD = sc.brokerMinUSD;
+      state.entryFx = sc.entryFx;
+      state.exitFx = sc.exitFx;
+      state.priorLrsINR = sc.priorLrsINR;
+      state.holdingPeriod = sc.holdingPeriod;
+      state.stcgSelect = sc.stcgSelect;
+      state.sameDayBuys = true;
+      state.sameDaySells = true;
+      state.applyFinraTaf = true;
+      state.stocks = sc.stocks.map((x) => ({
+        uid: nextStockUid++, ticker: x.ticker, price: x.price, totalUSD: 0,
+        buyOrders: x.buyOrders, sellOrders: x.sellOrders, customTranches: null, expanded: false,
+      }));
+      syncInputsFromState();
+      autoSplitWallet(false); // re-balances the wallet and calls renderAll()
+      state.activeScenario = key;
+      updateScenarioButtons();
+      showToast(`Loaded scenario: ${sc.label}`);
+    }
+
+    function updateScenarioButtons() {
+      document.querySelectorAll('[data-scenario]').forEach((btn) => {
+        const active = btn.dataset.scenario === state.activeScenario;
+        btn.className = 'text-left rounded-xl border px-3.5 py-2.5 transition-all ' + (active
+          ? 'border-indigo-500 bg-indigo-500/15 text-indigo-300'
+          : 'border-line bg-canvas text-slate-300 hover:border-indigo-500 hover:text-ink');
+      });
+    }
+
+    function setTheme(mode) {
+      document.documentElement.classList.toggle('dark', mode === 'dark');
+      try { localStorage.setItem('xb-theme', mode); } catch (e) { /* storage unavailable */ }
+    }
+    function toggleTheme() {
+      setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+    }
+
+    // =========================================================================
+    // 8. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      // Populate Quick-Add Ticker Chips
+      const chipsEl = document.getElementById('quick-chips');
+      chipsEl.innerHTML = QUICK_STOCKS.map((q) => `
+        <button type="button" onclick="addQuickStock('${q.ticker}', ${q.price})"
+          class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-canvas border border-line text-slate-300 hover:border-indigo-500 hover:text-indigo-300 transition-all">
+          + ${q.ticker} <span class="text-slate-500">$${q.price.toFixed(0)}</span>
+        </button>
+      `).join('');
+
+      // Input Listeners
+      document.getElementById('wallet-usd-input').addEventListener('input', (e) => {
+        state.walletUSD = Math.max(0, parseFloat(e.target.value) || 0);
+        document.getElementById('wallet-usd-slider').value = Math.min(20000, state.walletUSD);
+        renderAll();
+      });
+
+      document.getElementById('wallet-usd-slider').addEventListener('input', (e) => {
+        state.walletUSD = Number(e.target.value);
+        document.getElementById('wallet-usd-input').value = state.walletUSD;
+        renderAll();
+      });
+
+      document.getElementById('bank-select').addEventListener('change', (e) => {
+        state.bankKey = e.target.value;
+        renderAll();
+      });
+
+      ['cust-out-fee', 'cust-in-fee', 'cust-out-fx', 'cust-in-fx'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', () => {
+          state.customBank.outFee = Math.max(0, parseFloat(document.getElementById('cust-out-fee').value) || 0);
+          state.customBank.inFee = Math.max(0, parseFloat(document.getElementById('cust-in-fee').value) || 0);
+          state.customBank.outFxPct = Math.max(0, parseFloat(document.getElementById('cust-out-fx').value) || 0);
+          state.customBank.inFxPct = Math.max(0, parseFloat(document.getElementById('cust-in-fx').value) || 0);
+          renderAll();
+        });
+      });
+
+      document.getElementById('entry-fx-input').addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        if (v > 0) {
+          state.entryFx = v;
+          renderAll();
+        }
+      });
+
+      document.getElementById('exit-fx-input').addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        if (v > 0) {
+          state.exitFx = v;
+          document.getElementById('exit-fx-slider').value = Math.max(75, Math.min(110, v));
+          renderAll();
+        }
+      });
+
+      document.getElementById('exit-fx-slider').addEventListener('input', (e) => {
+        state.exitFx = parseFloat(e.target.value);
+        document.getElementById('exit-fx-input').value = state.exitFx.toFixed(2);
+        renderAll();
+      });
+
+      document.getElementById('prior-lrs-input').addEventListener('input', (e) => {
+        state.priorLrsINR = Math.max(0, parseFloat(e.target.value) || 0);
+        renderAll();
+      });
+
+      document.getElementById('stcg-select').addEventListener('change', (e) => {
+        state.stcgSelect = e.target.value;
+        renderAll();
+      });
+
+      document.getElementById('custom-tax-input').addEventListener('input', (e) => {
+        state.customTaxPct = Math.max(0, parseFloat(e.target.value) || 0);
+        renderAll();
+      });
+
+      document.getElementById('chk-sameday-buy').addEventListener('change', (e) => {
+        state.sameDayBuys = e.target.checked;
+        renderAll();
+      });
+
+      document.getElementById('chk-sameday-sell').addEventListener('change', (e) => {
+        state.sameDaySells = e.target.checked;
+        renderAll();
+      });
+
+      document.getElementById('chk-finra-taf').addEventListener('change', (e) => {
+        state.applyFinraTaf = e.target.checked;
+        renderAll();
+      });
+
+      document.getElementById('whatif-slider').addEventListener('input', (e) => {
+        state.whatIfReturnPct = parseFloat(e.target.value);
+        renderAll();
+      });
+
+      ['broker-fee-pct', 'broker-min-usd'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', () => {
+          state.brokerFeePct = Math.max(0, parseFloat(document.getElementById('broker-fee-pct').value) || 0);
+          state.brokerMinUSD = Math.max(0, parseFloat(document.getElementById('broker-min-usd').value) || 0);
+          renderAll();
+        });
+      });
+
+      // Any manual edit outside the scenario bar clears the highlighted scenario
+      const clearScenario = (e) => {
+        if (e.target.closest && e.target.closest('#scenario-bar')) return;
+        if (state.activeScenario) { state.activeScenario = null; updateScenarioButtons(); }
+      };
+      document.addEventListener('input', clearScenario);
+      document.addEventListener('change', clearScenario);
+
+      // Initialize default state cleanly
+      switchTab('ledger');
+      syncInputsFromState();
+      autoSplitWallet(false);
+    });
+  </script>
+</body>
+</html>
